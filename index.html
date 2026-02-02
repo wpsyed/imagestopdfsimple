@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Pro Converter | Syed Saadullah</title>
+    <!-- Tailwind for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF Library for high-fidelity PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --pdf-red: #ef4444;
+            --accent-blue: #3b82f6;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at bottom right, #1e1b4b, #0f172a);
+            background-attachment: fixed;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            margin: 0;
+            padding: 1.5rem;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+            width: 100%;
+            max-width: 650px;
+            padding: 3rem;
+        }
+
+        @media (max-width: 640px) {
+            .glass-panel { padding: 1.5rem; border-radius: 1.5rem; }
+        }
+
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 2rem;
+            padding: 3.5rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .upload-area:hover, .upload-area.drag-active {
+            border-color: var(--pdf-red);
+            background: rgba(239, 68, 68, 0.05);
+            transform: translateY(-2px);
+        }
+
+        .file-scroll::-webkit-scrollbar { width: 5px; }
+        .file-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+
+        .pdf-btn {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .pdf-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 20px -3px rgba(239, 68, 68, 0.5);
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: #ef4444;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .fade-in { animation: fadeIn 0.4s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="glass-panel">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-6xl font-black tracking-tighter mb-4 leading-none uppercase">
+                IMG<span class="text-red-500">2</span>PDF
+            </h1>
+            <p class="text-slate-400 font-bold text-sm uppercase tracking-[0.3em]">Next-Gen Document Engine</p>
+        </header>
+
+        <main>
+            <!-- Drop Zone -->
+            <div id="dropZone" class="upload-area mb-8">
+                <input type="file" id="fileInput" class="hidden" accept="image/png, image/jpeg, image/jpg, image/jfif" multiple>
+                <div class="flex flex-col items-center pointer-events-none">
+                    <div class="mb-4 bg-red-500/10 p-4 rounded-3xl">
+                        <svg class="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <p class="text-xl font-black">Select or Drop Images</p>
+                    <p class="text-[10px] text-slate-500 mt-2 font-bold uppercase tracking-widest">JPG • PNG • JFIF • JPEG</p>
+                </div>
+            </div>
+
+            <!-- List of queue items -->
+            <div id="fileList" class="file-scroll max-h-80 overflow-y-auto space-y-3 pr-2 mb-6">
+                <!-- Items injected here -->
+            </div>
+
+            <!-- Batch Action (Hidden initially) -->
+            <div id="batchContainer" class="hidden fade-in text-center mb-6">
+                <button id="convertAll" class="pdf-btn w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest text-white">
+                    Generate Single PDF (All Images)
+                </button>
+            </div>
+
+            <!-- Credits -->
+            <footer class="mt-12 pt-8 border-t border-white/5 text-center">
+                <p class="text-[10px] text-slate-500 uppercase tracking-[0.4em] font-black mb-4">Masterpiece by</p>
+                <a href="https://syedsaadullah.com" target="_blank" class="group transition-all inline-block">
+                    <div class="text-2xl font-black text-white group-hover:text-red-500 transition-colors tracking-tight">
+                        "SYED SAADULLAH"
+                    </div>
+                    <div class="text-[9px] text-red-600 font-black uppercase tracking-[0.5em] mt-2">
+                        Merchant Center Expert
+                    </div>
+                </a>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const batchContainer = document.getElementById('batchContainer');
+        const convertAllBtn = document.getElementById('convertAll');
+        
+        let fileQueue = [];
+
+        // Interaction Listeners
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(n => {
+            dropZone.addEventListener(n, e => { e.preventDefault(); e.stopPropagation(); });
+        });
+        ['dragenter', 'dragover'].forEach(n => dropZone.addEventListener(n, () => dropZone.classList.add('drag-active')));
+        ['dragleave', 'drop'].forEach(n => dropZone.addEventListener(n, () => dropZone.classList.remove('drag-active')));
+
+        dropZone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const id = Math.random().toString(36).substring(2, 11);
+                    fileQueue.push({ id, file });
+                    renderItem(file, id);
+                }
+            });
+            updateBatchButton();
+        }
+
+        function renderItem(file, id) {
+            const container = document.createElement('div');
+            container.className = 'fade-in flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5';
+            container.id = `item-${id}`;
+
+            container.innerHTML = `
+                <div class="flex items-center space-x-4 min-w-0">
+                    <div class="w-10 h-10 bg-red-500/10 rounded-xl flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="truncate">
+                        <p class="text-sm font-bold text-white truncate">${file.name}</p>
+                        <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Ready for PDF</p>
+                    </div>
+                </div>
+                <button onclick="removeItem('${id}')" class="text-slate-500 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            `;
+            fileList.prepend(container);
+        }
+
+        window.removeItem = (id) => {
+            fileQueue = fileQueue.filter(f => f.id !== id);
+            document.getElementById(`item-${id}`).remove();
+            updateBatchButton();
+        };
+
+        function updateBatchButton() {
+            if (fileQueue.length > 0) {
+                batchContainer.classList.remove('hidden');
+                convertAllBtn.innerText = `Generate PDF (${fileQueue.length} ${fileQueue.length > 1 ? 'Images' : 'Image'})`;
+            } else {
+                batchContainer.classList.add('hidden');
+            }
+        }
+
+        convertAllBtn.addEventListener('click', async () => {
+            if (fileQueue.length === 0) return;
+            
+            convertAllBtn.disabled = true;
+            convertAllBtn.innerHTML = `<div class="flex items-center justify-center space-x-2"><div class="spinner"></div><span>Encoding PDF...</span></div>`;
+
+            try {
+                const doc = new jsPDF({
+                    orientation: 'p',
+                    unit: 'px',
+                    hotfixes: ["px_scaling"]
+                });
+
+                for (let i = 0; i < fileQueue.length; i++) {
+                    const { file } = fileQueue[i];
+                    const imgData = await readFileAsDataURL(file);
+                    const props = await getImageProps(imgData);
+                    
+                    // Determine orientation for this specific page
+                    const orientation = props.width > props.height ? 'l' : 'p';
+                    
+                    if (i > 0) doc.addPage([props.width, props.height], orientation);
+                    else {
+                        // First page needs special handling in jsPDF for sizing
+                        doc.deletePage(1);
+                        doc.addPage([props.width, props.height], orientation);
+                    }
+
+                    // Draw image to fill the page exactly
+                    doc.addImage(imgData, 'JPEG', 0, 0, props.width, props.height, undefined, 'FAST');
+                }
+
+                doc.save(`Converted_By_Syed_Saadullah_${Date.now()}.pdf`);
+                
+                // Reset state
+                fileQueue = [];
+                fileList.innerHTML = '';
+                updateBatchButton();
+                
+            } catch (err) {
+                console.error(err);
+                alert("An error occurred during PDF generation.");
+            } finally {
+                convertAllBtn.disabled = false;
+                updateBatchButton();
+            }
+        });
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function getImageProps(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => resolve({ width: img.width, height: img.height });
+                img.src = dataUrl;
+            });
+        }
+    </script>
+</body>
+</html>
